@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>梦雪爱丽丝的小岛屿</title>
+<style>
+:root{--bg:#0f1026;--card:#1c1e3a;--text:#f5f5ff;--accent:#ffb7d5}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Segoe UI","PingFang SC",sans-serif}
+header{position:sticky;top:0;z-index:10;background:rgba(15,16,38,.9);backdrop-filter:blur(8px);padding:18px;text-align:center}
+header h1{margin:0;font-size:32px}
+#stats{margin-top:6px;font-size:14px}
+nav button{margin:4px;padding:6px 14px;border:none;border-radius:20px;background:var(--card);color:var(--text);cursor:pointer}
+section{padding:36px 6vw}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.card{background:var(--card);border-radius:16px;padding:14px;position:relative}
+.tools{position:absolute;top:8px;right:8px;display:flex;gap:6px}
+.tools button{background:none;border:none;color:#fff;cursor:pointer}
+textarea,input,select{width:100%;margin-top:6px;background:#2a2d5a;color:var(--text);border:none;border-radius:8px;padding:6px}
+.btn{margin-top:6px;padding:6px 10px;border:none;border-radius:8px;background:var(--accent);cursor:pointer}
+.time{font-size:12px;opacity:.7;margin-top:6px}
+.like{cursor:pointer;margin-top:6px}
+img,video{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:12px;margin-top:6px}
+.file{background:#2a2d5a;border-radius:8px;padding:8px;margin-top:6px}
+#snow{position:fixed;inset:0;pointer-events:none}
+</style>
+</head>
+
+<body>
+<canvas id="snow"></canvas>
+
+<header>
+  <h1>梦雪爱丽丝的小岛屿</h1>
+  <div id="stats">❤️ 总点赞 <b id="siteLikes">0</b> ｜ 👁 来访 <b id="siteVisits">0</b></div>
+  <nav>
+    <button onclick="jump('home')">🏝 主页</button>
+    <button onclick="jump('works')">📖 作者作品</button>
+    <button onclick="jump('plans')">📜 计划</button>
+    <button onclick="jump('read')">📚 阅读</button>
+    <button onclick="jump('todo')">📌 待读</button>
+    <button onclick="jump('reflect')">💭 反思</button>
+    <button onclick="jump('life')">🌸 碎碎念</button>
+  </nav>
+</header>
+
+<section id="home">
+  <h2>✨ 最新动态</h2>
+  <div id="feed"></div>
+</section>
+
+<section id="works">
+  <h2>📖 作者作品</h2>
+  <button class="btn" onclick="addWork()">新增作品</button>
+  <div class="grid" id="worksList"></div>
+</section>
+
+<section id="plans"><h2>📜 作者计划</h2><button class="btn" onclick="addText('plans')">新增</button><div id="plansList"></div></section>
+<section id="read"><h2>📚 阅读</h2><button class="btn" onclick="addText('read')">新增</button><div id="readList"></div></section>
+<section id="todo"><h2>📌 待读</h2><button class="btn" onclick="addText('todo')">新增</button><div id="todoList"></div></section>
+<section id="reflect"><h2>💭 反思</h2><button class="btn" onclick="addText('reflect')">新增</button><div id="reflectList"></div></section>
+<section id="life"><h2>🌸 碎碎念</h2><button class="btn" onclick="addText('life')">新增</button><div id="lifeList"></div></section>
+
+<section>
+  <h2>🎵 音乐 / 🎨 背景</h2>
+  <input type="file" accept="audio/*" onchange="loadMusic(event)">
+  <audio id="bgm" controls loop></audio>
+  <input type="file" accept="image/*" onchange="setBg(event)">
+</section>
+
+<script>
+const ls=localStorage
+const now=()=>new Date().toISOString().replace('T',' ').slice(0,19)
+const jump=id=>document.getElementById(id).scrollIntoView({behavior:"smooth"})
+
+/* 统计 */
+ls.siteVisits=(+ls.siteVisits||0)+1
+siteVisits.textContent=ls.siteVisits
+siteLikes.textContent=ls.siteLikes||0
+
+/* ========= 最新动态（含编辑/删除） ========= */
+function pushFeed(text){
+ const f=JSON.parse(ls.feed||"[]")
+ f.unshift({text,likes:0,edit:false,time:now()})
+ ls.feed=JSON.stringify(f.slice(0,30))
+ renderFeed()
+}
+function renderFeed(){
+ feed.innerHTML=""
+ ;(JSON.parse(ls.feed||"[]")).forEach((e,i)=>{
+  feed.innerHTML+=`
+  <div class="card">
+    <div class="tools">
+      <button onclick="toggleFeedEdit(${i})">✏️</button>
+      <button onclick="delFeed(${i})">🗑</button>
+    </div>
+    ${e.edit?`
+      <textarea>${e.text}</textarea>
+      <button class="btn" onclick="saveFeed(${i},this)">保存</button>
+    `:`<div>${e.text}</div>`}
+    <div class="like" onclick="likeFeed(${i})">❤️ ${e.likes}</div>
+    <div class="time">${e.time}</div>
+  </div>`
+ })
+}
+function toggleFeedEdit(i){
+ const f=JSON.parse(ls.feed);f[i].edit=!f[i].edit;ls.feed=JSON.stringify(f);renderFeed()
+}
+function saveFeed(i,btn){
+ const f=JSON.parse(ls.feed)
+ f[i].text=btn.previousElementSibling.value
+ f[i].edit=false
+ ls.feed=JSON.stringify(f)
+ renderFeed()
+}
+function delFeed(i){
+ const f=JSON.parse(ls.feed);f.splice(i,1);ls.feed=JSON.stringify(f);renderFeed()
+}
+function likeFeed(i){
+ const f=JSON.parse(ls.feed);f[i].likes++;ls.siteLikes=(+ls.siteLikes||0)+1;siteLikes.textContent=ls.siteLikes;ls.feed=JSON.stringify(f);renderFeed()
+}
+renderFeed()
+
+/* ========= 作者作品（任意文件上传） ========= */
+function addWork(){
+ const w=JSON.parse(ls.works||"[]")
+ w.unshift({title:"",desc:"",wc:"",cc:"",status:"连载中",files:[],likes:0,edit:true,time:now()})
+ ls.works=JSON.stringify(w)
+ pushFeed("📖 新增作者作品")
+ renderWorks()
+}
+function renderWorks(){
+ worksList.innerHTML=""
+ ;(JSON.parse(ls.works||"[]")).forEach((w,i)=>{
+  let filesHtml=""
+  w.files.forEach((f,fi)=>{
+    if(f.type.startsWith("image")) filesHtml+=`<img src="${f.data}">`
+    else if(f.type.startsWith("video")) filesHtml+=`<video controls src="${f.data}"></video>`
+    else filesHtml+=`<div class="file"><a download="${f.name}" href="${f.data}">📎 ${f.name}</a></div>`
+  })
+  worksList.innerHTML+=`
+  <div class="card">
+    <div class="tools">
+      <button onclick="toggleW(${i})">✏️</button>
+      <button onclick="delW(${i})">🗑</button>
+    </div>
+    ${w.edit?`
+      <input placeholder="作品名" value="${w.title}">
+      <textarea placeholder="简介">${w.desc}</textarea>
+      <input placeholder="字数/预计" value="${w.wc}">
+      <input placeholder="章节/预计" value="${w.cc}">
+      <select>
+        <option ${w.status=="连载中"?"selected":""}>连载中</option>
+        <option ${w.status=="已完结"?"selected":""}>已完结</option>
+        <option ${w.status=="计划中"?"selected":""}>计划中</option>
+      </select>
+      <input type="file" multiple onchange="uploadAny(event,${i})">
+      <button class="btn" onclick="saveW(${i},this)">保存</button>
+    `:`
+      <h3>${w.title||"（未命名）"}</h3>
+      <div>${w.desc}</div>
+      <div>字数：${w.wc} ｜ 章节：${w.cc} ｜ ${w.status}</div>
+    `}
+    ${filesHtml}
+    <div class="like" onclick="likeW(${i})">❤️ ${w.likes}</div>
+    <div class="time">${w.time}</div>
+  </div>`
+ })
+}
+function toggleW(i){const w=JSON.parse(ls.works);w[i].edit=!w[i].edit;ls.works=JSON.stringify(w);renderWorks()}
+function saveW(i,btn){
+ const card=btn.parentNode
+ const [t,d,wc,cc,sel]=card.querySelectorAll("input,textarea,select")
+ const w=JSON.parse(ls.works)
+ Object.assign(w[i],{title:t.value,desc:d.value,wc:wc.value,cc:cc.value,status:sel.value,edit:false})
+ ls.works=JSON.stringify(w)
+ pushFeed(`📖 更新作品《${w[i].title||"未命名"}》`)
+ renderWorks()
+}
+function delW(i){const w=JSON.parse(ls.works);w.splice(i,1);ls.works=JSON.stringify(w);renderWorks()}
+function likeW(i){const w=JSON.parse(ls.works);w[i].likes++;ls.siteLikes=(+ls.siteLikes||0)+1;siteLikes.textContent=ls.siteLikes;ls.works=JSON.stringify(w);renderWorks()}
+function uploadAny(e,i){
+ const w=JSON.parse(ls.works)
+ Array.from(e.target.files).forEach(f=>{
+  const r=new FileReader()
+  r.onload=()=>{w[i].files.push({name:f.name,type:f.type,data:r.result});ls.works=JSON.stringify(w);renderWorks()}
+  r.readAsDataURL(f)
+ })
+}
+renderWorks()
+
+/* ========= 通用文本（编辑/删除/点赞） ========= */
+function addText(k){
+ const a=JSON.parse(ls[k]||"[]");a.unshift({text:"",likes:0,edit:true,time:now()});ls[k]=JSON.stringify(a);renderText(k)
+}
+function renderText(k){
+ const box=document.getElementById(k+"List");box.innerHTML=""
+ JSON.parse(ls[k]||"[]").forEach((e,i)=>{
+  box.innerHTML+=`
+  <div class="card">
+    <div class="tools">
+      <button onclick="toggleT('${k}',${i})">✏️</button>
+      <button onclick="delT('${k}',${i})">🗑</button>
+    </div>
+    ${e.edit?`<textarea>${e.text}</textarea><button class="btn" onclick="saveT('${k}',${i},this)">保存</button>`:`<div>${e.text}</div>`}
+    <div class="like" onclick="likeT('${k}',${i})">❤️ ${e.likes}</div>
+    <div class="time">${e.time}</div>
+  </div>`
+ })
+}
+function toggleT(k,i){const a=JSON.parse(ls[k]);a[i].edit=!a[i].edit;ls[k]=JSON.stringify(a);renderText(k)}
+function saveT(k,i,btn){const a=JSON.parse(ls[k]);a[i].text=btn.previousElementSibling.value;a[i].edit=false;ls[k]=JSON.stringify(a);renderText(k)}
+function delT(k,i){const a=JSON.parse(ls[k]);a.splice(i,1);ls[k]=JSON.stringify(a);renderText(k)}
+function likeT(k,i){const a=JSON.parse(ls[k]);a[i].likes++;ls.siteLikes=(+ls.siteLikes||0)+1;siteLikes.textContent=ls.siteLikes;ls[k]=JSON.stringify(a);renderText(k)}
+;["plans","read","todo","reflect","life"].forEach(renderText)
+
+/* 音乐 / 背景 */
+function loadMusic(e){const r=new FileReader();r.onload=()=>{bgm.src=r.result;ls.bgm=r.result};r.readAsDataURL(e.target.files[0])}
+if(ls.bgm)bgm.src=ls.bgm
+function setBg(e){const r=new FileReader();r.onload=()=>{document.body.style.backgroundImage=`url(${r.result})`;ls.bg=r.result};r.readAsDataURL(e.target.files[0])}
+if(ls.bg)document.body.style.backgroundImage=`url(${ls.bg})`
+
+/* 雪花 */
+const c=document.getElementById("snow"),x=c.getContext("2d");let W,H,F=[]
+function rs(){W=c.width=innerWidth;H=c.height=innerHeight}
+rs();onresize=rs
+for(let i=0;i<120;i++)F.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2+1,s:Math.random()+.5})
+;(function snow(){x.clearRect(0,0,W,H);F.forEach(f=>{x.beginPath();x.arc(f.x,f.y,f.r,0,Math.PI*2);x.fillStyle="white";x.fill();f.y+=f.s;if(f.y>H){f.y=0;f.x=Math.random()*W}});requestAnimationFrame(snow)})()
+</script>
+</body>
+</html>
